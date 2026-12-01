@@ -40,7 +40,7 @@ eval_transforms = transforms.Compose([
     )
 ])
 
-VAL_FRACTION = 0.15
+VAL_FRACTION = 0.20
 SEED = 42
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "dataset"

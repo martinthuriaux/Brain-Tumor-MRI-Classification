@@ -6,7 +6,7 @@ from torchvision.datasets import ImageFolder
 from torchvision import transforms
 
 IMG_SIZE = 224
-VAL_FRACTION = 0.15
+VAL_FRACTION = 0.20
 SEED = 42
 
 # Note that this mean and standard deviation are just guesses for now.
@@ -22,8 +22,11 @@ train_transform = transforms.Compose([
 
     # We apply random horizontal flip, random rotation, and color jitter to augment the data. This helps the model generalize better by seeing different variations of the images during training.
     transforms.RandomHorizontalFlip(p=0.5),
-    transforms.RandomRotation(degrees=10),
-    transforms.ColorJitter(brightness=0.1, contrast=0.1),
+    transforms.RandomAffine(degrees=10, translate=(0.05, 0.05), scale=(0.9, 1.1)),
+    
+    # We apply random Gaussian blur and random sharpness adjustment to augment the data. This helps the model generalize better by seeing different variations of the images during training. Ie can't focus on the sharpness of the image as a feature to classify the images.
+    transforms.RandomApply([transforms.GaussianBlur(kernel_size=5, sigma=(0.1, 1.5))], p=0.3),
+    transforms.RandomAdjustSharpness(sharpness_factor=2, p=0.3),
 
     # Finally, we convert the image to a tensor and normalize it. Normalization helps as networks learn better when the input data is centered around zero and has a standard deviation of one.
     transforms.ToTensor(),

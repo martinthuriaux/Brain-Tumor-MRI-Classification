@@ -11,7 +11,7 @@ from model import CNN
 
 # checkpoints/ at the repo root, worked out from this file's location (cnn/train.py -> repo root)
 CHECKPOINT_DIR = Path(__file__).resolve().parent.parent / "checkpoints"
-EPOCHS = 2
+EPOCHS = 30
 
 def next_run_number(folder):
     """Return the next free run number N, based on the cnnN_epoch<E>_best_model.pth files already in folder."""
