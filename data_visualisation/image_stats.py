@@ -93,12 +93,3 @@ fig.colorbar(im, ax=axes, shrink=0.8, label="difference in brightness")
 fig.savefig(FIG_DIR / f"average_image_difference_{SPLIT.lower()}.png", dpi=150)
 
 plt.show()
-
-'''
-Across both the training and test sets, no-tumor images are on average brighter, higher in contrast 
-and richer in high-frequency detail than the tumor images, and they vary considerably more. This is 
-consistent with them coming from a different source dataset than the tumor classes. Because the test 
-set has the same source mix, a CNN could learn to recognize no-tumor scans from these acquisition
-related properties rather than from the absence of a tumor, so a high test accuracy, particularly 
-for the no-tumor class, may overstate how well the model would generalize to scans from other scanners or hospitals.
-'''

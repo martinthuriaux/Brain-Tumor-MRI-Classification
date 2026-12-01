@@ -67,10 +67,9 @@ def main():
 
     criterion = nn.CrossEntropyLoss()
 
-    optimser = torch.optim.Adam(
-        model.fc.parameters(),
-        lr=0.001
-    )
+    optimser = torch.optim.Adam(model.fc.parameters(),lr=0.001)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=2*EPOCHS)
+
 
     def validate (model, val_loader, criterion):
 
@@ -161,6 +160,7 @@ def main():
 
         val_loss, val_acc, val_recall, val_f1 = validate(model, val_loader, criterion)            
 
+        scheduler.step()  # lower the learning rate for the next epoch
 
         # Display results for this epoch
         print(

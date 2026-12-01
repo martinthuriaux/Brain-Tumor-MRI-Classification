@@ -20,8 +20,9 @@ train_transforms = transforms.Compose([
     transforms.Grayscale(num_output_channels=3),
     transforms.Resize((IMG_SIZE,IMG_SIZE)),
     transforms.RandomHorizontalFlip(p=0.5),
-    transforms.RandomRotation(degrees=10),
-    transforms.ColorJitter(brightness=0.1, contrast=0.1),
+    transforms.RandomAffine(degrees=10, translate=(0.05, 0.05), scale=(0.9, 1.1)),
+    transforms.RandomApply([transforms.GaussianBlur(kernel_size=5, sigma=(0.1, 1.5))], p=0.3),
+    transforms.RandomAdjustSharpness(sharpness_factor=2, p=0.3),
     transforms.ToTensor(),
     transforms.Normalize(
         mean=[0.485, 0.456, 0.406],
