@@ -12,6 +12,7 @@ from model import CNN
 # checkpoints/ at the repo root, worked out from this file's location (cnn/train.py -> repo root)
 CHECKPOINT_DIR = Path(__file__).resolve().parent.parent / "checkpoints"
 EPOCHS = 30
+SNAPSHOT_EVERY = 5   # also save the weights every 5 epochs (cnn<N>_epoch5.pth, ..._epoch10.pth, ...)
 
 def next_run_number(folder):
     """Return the next free run number N, based on the cnnN_epoch<E>_best_model.pth files already in folder."""
@@ -165,6 +166,13 @@ def main():
             best_path = new_path
 
             print(f"  New best model saved to {best_path.relative_to(CHECKPOINT_DIR.parent)}")
+
+        # Every SNAPSHOT_EVERY epochs, also save the weights as they are now, whether or not this
+        # epoch is the best, so evaluationCNN.py --epoch <E> can show how the model changes during training
+        if (epoch + 1) % SNAPSHOT_EVERY == 0:
+            snapshot_path = CHECKPOINT_DIR / f"cnn{run_number}_epoch{epoch + 1}.pth"
+            torch.save(model.state_dict(), snapshot_path)
+            print(f"  Snapshot saved to {snapshot_path.relative_to(CHECKPOINT_DIR.parent)}")
 
     print("Finished Training")
     print(f"Best model: {best_path.relative_to(CHECKPOINT_DIR.parent)} "

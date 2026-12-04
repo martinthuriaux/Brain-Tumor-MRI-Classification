@@ -14,10 +14,18 @@ Run from anywhere in the repo:
     python transfer_learning/evaluationTransfer.py
 
 Figures and CSV files are saved to results/transfer<N>/.
+
+transfer_learning.py also saves the weights every 5 epochs (checkpoints/transfer<N>_epoch5.pth, ...).
+To evaluate one of these snapshots of the latest run instead of its best model:
+    python transfer_learning/evaluationTransfer.py --epoch 10
+Its results are saved to results/transfer<N>/epoch10/. The snapshots only show how the model changes
+during training: the epoch to report is still the one chosen on the validation set.
+
 If transfer_learning.py saved a training history (checkpoints/transfer<N>_history.csv), the loss and
 accuracy curves are plotted as well.
 '''
 
+import argparse
 import re
 from pathlib import Path
 
@@ -38,7 +46,7 @@ from transfer_learning_preprocessing import get_transfer_loaders
 ROOT = Path(__file__).resolve().parent.parent
 CHECKPOINT_DIR = ROOT / "checkpoints"
 
-# Same colors as the CNN plots, chosen to be colorblind friendly
+# Same colors as the CNN plots, chosen to be colorblind friendly for martin :)
 BLUE, ORANGE, AQUA = "#2a78d6", "#eb6834", "#1baf7a"
 
 
@@ -63,6 +71,20 @@ def find_best_model(folder):
                          f"Run transfer_learning/transfer_learning.py first.")
     # tuples compare by their first item, so max() picks the highest run number
     return max(found)
+
+
+def find_snapshot(folder, run, epoch):
+    """Return the path of the snapshot transfer_learning.py saved at this epoch of this run: transfer<N>_epoch<E>.pth."""
+    path = folder / f"transfer{run}_epoch{epoch}.pth"
+    if not path.exists():
+        saved = []
+        for other in folder.glob(f"transfer{run}_epoch*.pth"):
+            match = re.fullmatch(rf"transfer{run}_epoch(\d+)\.pth", other.name)
+            if match:
+                saved.append(int(match.group(1)))
+        raise SystemExit(f"No snapshot {path.name} in {folder}. "
+                         f"Snapshots saved for transfer{run}: {sorted(saved) or 'none'}.")
+    return path
 
 
 def load_model(path, num_classes, device):
@@ -140,20 +162,21 @@ def plot_per_class_metrics(per_class, model_label, out_dir):
     fig.savefig(out_dir / "per_class_metrics.png", dpi=150)
 
 
-def plot_training_curves(history, best_epoch, model_label, out_dir):
+def plot_training_curves(history, marked_epoch, marked_label, model_label, out_dir):
     """Loss and accuracy per epoch, for the training and the validation data.
 
     Reading the curves:
       both still going down/up at the end -> the model was still learning, more epochs could help.
       training keeps improving but validation stalls or gets worse -> the model starts to overfit.
-    The dashed line marks the epoch that transfer_learning.py kept (best validation accuracy).
+    The dashed line marks the evaluated epoch: the one transfer_learning.py kept (best validation
+    accuracy), or the snapshot chosen with --epoch.
     """
     fig, (ax_loss, ax_acc) = plt.subplots(1, 2, figsize=(12, 4.5))
     for ax, column, label in [(ax_loss, "loss", "Loss (cross-entropy)"),
                               (ax_acc, "accuracy", "Accuracy (%)")]:
         ax.plot(history["epoch"], history[f"train_{column}"], marker="o", color=BLUE, label="training")
         ax.plot(history["epoch"], history[f"val_{column}"], marker="o", color=ORANGE, label="validation")
-        ax.axvline(best_epoch, color="gray", linestyle="--", label=f"kept epoch ({best_epoch})")
+        ax.axvline(marked_epoch, color="gray", linestyle="--", label=f"{marked_label} ({marked_epoch})")
         ax.set_xlabel("Epoch")
         ax.xaxis.set_major_locator(MaxNLocator(integer=True))   # whole epochs only on the x-axis
         ax.set_ylabel(label)
@@ -164,16 +187,25 @@ def plot_training_curves(history, best_epoch, model_label, out_dir):
     fig.savefig(out_dir / "training_curves.png", dpi=150)
 
 
-def main():
+def main(snapshot_epoch=None):
     sns.set_theme(style="whitegrid")
     device = get_device()
 
     # get information about the best model from the checkpoint directory
     run, epoch, model_path = find_best_model(CHECKPOINT_DIR)
-    model_label = f"transfer{run}, epoch {epoch}"
-
     # one results folder per run, so evaluating a new run never overwrites an earlier one
     out_dir = ROOT / "results" / f"transfer{run}"
+    marked_label = "kept epoch"
+
+    # with --epoch E: evaluate the snapshot of the same run saved at epoch E instead of the best model,
+    # and save its results in a subfolder, so they never overwrite the best model's results
+    if snapshot_epoch is not None:
+        epoch = snapshot_epoch
+        model_path = find_snapshot(CHECKPOINT_DIR, run, epoch)
+        out_dir = out_dir / f"epoch{epoch}"
+        marked_label = "evaluated epoch"
+
+    model_label = f"transfer{run}, epoch {epoch}"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     # Training curves, from the history transfer_learning.py saved next to the model (if there is one)
@@ -181,7 +213,7 @@ def main():
     if history_path.exists():
         history = pd.read_csv(history_path)
         history.to_csv(out_dir / "training_history.csv", index=False)
-        plot_training_curves(history, epoch, model_label, out_dir)
+        plot_training_curves(history, epoch, marked_label, model_label, out_dir)
         print(f"Training curves: {len(history)} epochs, "
               f"{history['epoch_seconds'].sum() / 60:.1f} min of training in total")
     else:
@@ -262,4 +294,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Evaluate a ResNet18 saved by transfer_learning.py on the test set.")
+    parser.add_argument("--epoch", type=int, default=None,
+                        help="evaluate the snapshot saved at this epoch (5, 10, ..., 30) of the latest run "
+                             "instead of its best model")
+    main(parser.parse_args().epoch)

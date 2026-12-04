@@ -14,9 +14,10 @@ from sklearn.metrics import (accuracy_score, recall_score, f1_score,
 
 
 
-# checkpoints/ at the repo root, worked out from this file's location
+
 CHECKPOINT_DIR = Path(__file__).resolve().parent.parent / "checkpoints"
 EPOCHS = 30
+SNAPSHOT_EVERY = 5   # also save the weights every 5 epochs (transfer<N>_epoch5.pth, ..._epoch10.pth, ...)
 
 
 def get_device():
@@ -67,7 +68,7 @@ def main():
 
     criterion = nn.CrossEntropyLoss()
 
-    optimser = torch.optim.Adam(model.fc.parameters(),lr=0.001)
+    optimizer = torch.optim.Adam(model.fc.parameters(),lr=0.001)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=2*EPOCHS)
 
 
@@ -138,7 +139,7 @@ def main():
             images, labels = images.to(device), labels.to(device)
 
             # reset gradient from previous batch
-            optimser.zero_grad()
+            optimizer.zero_grad()
 
             # forward pass
             outputs = model(images)
@@ -150,7 +151,7 @@ def main():
             loss.backward()
 
             # update the classifier parameters
-            optimser.step()
+            optimizer.step()
 
             running_loss += loss.item() * images.size(0)
             correct += (outputs.argmax(dim=1) == labels).sum().item()
@@ -190,6 +191,13 @@ def main():
             if best_path is not None:
                 best_path.unlink(missing_ok=True)
             best_path = new_path
+
+        # every SNAPSHOT_EVERY epochs, also save the weights as they are now, whether or not this
+        # epoch is the best, so evaluationTransfer.py --epoch <E> can show how the model changes during training
+        if (epoch + 1) % SNAPSHOT_EVERY == 0:
+            snapshot_path = CHECKPOINT_DIR / f"transfer{run_number}_epoch{epoch + 1}.pth"
+            torch.save(model.state_dict(), snapshot_path)
+            print(f"  Snapshot saved to {snapshot_path.name}")
 
     print(f"Best model: {best_path.name} (Val accuracy = {best_accuracy:.2%})")
 
