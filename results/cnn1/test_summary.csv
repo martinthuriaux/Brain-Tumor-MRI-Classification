@@ -1,0 +1,2 @@
+model,run,epoch,test_loss,accuracy,macro_f1
+cnn1_epoch26_best_model.pth,1,26,0.486,0.915,0.9132

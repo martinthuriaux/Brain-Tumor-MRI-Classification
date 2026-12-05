@@ -1,0 +1,2 @@
+model,run,epoch,test_loss,accuracy,macro_f1
+transfer2_epoch27_best_model.pth,2,27,0.5013,0.8444,0.8396
