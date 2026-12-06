@@ -1,0 +1,2 @@
+model_a,model_b,n_images,both_correct,only_a_correct,only_b_correct,both_wrong,p_value,significant_at_0_05
+cnn1,transfer2,1600,1315,149,36,100,1.5561729868184184e-17,True

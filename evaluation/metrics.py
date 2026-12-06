@@ -2,16 +2,34 @@
 
 import numpy as np
 import torch
+
+"""
+MODEL EVALUATION - CLASSIFICATION METRICS
+
+This module evaluates the performance of our brain tumor
+MRI classification models.
+
+It contains two main functions:
+
+1. compute_metrics():
+   Calculates accuracy, precision, recall, F1-score,
+   and the confusion matrix from true and predicted labels.
+
+2. evaluate_model():
+   Runs a PyTorch model on an evaluation dataset,
+   collects its predictions, and computes the metrics.
+
+"""
+
+
+
 from sklearn.metrics import (
     accuracy_score,
     precision_recall_fscore_support,
     confusion_matrix,
 )
 
-'''
-Given the true labels and the predictions of a model, how well did it perform?
 
-'''
 
 
 
@@ -47,9 +65,9 @@ def compute_metrics(y_true, y_pred, num_classes=4):
 
 def evaluate_model(model, dataloader, device="cpu", num_classes=4):
     """
-    Evaluate a CNN or transfer learning classification model.
+    Evaluate a trained classification model.
 
-    Returns metrics and predictions for further analysis.
+    Returns classification metrics and predictions.
     """
     model = model.to(device)
     model.eval()

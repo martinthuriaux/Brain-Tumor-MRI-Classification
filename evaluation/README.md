@@ -1,123 +1,103 @@
 
+# Model Evaluation Framework
 
-# Model Evaluation and Comparison
+This folder contains a reusable evaluation framework for the
+Brain Tumor MRI Classification project.
 
-## Table of Contents
+## Supported models
 
-1. [Objective](#1-objective)
-2. [Common Experimental Protocol](#2-common-experimental-protocol)
-3. [Required Outputs from Each Model](#3-required-outputs-from-each-model)
-   - [Model checkpoint](#model-checkpoint)
-   - [Training history](#training-history)
-   - [Experimental configuration](#experimental-configuration)
-4. [Evaluation Metrics](#4-evaluation-metrics)
-5. [Comparative Analysis](#5-comparative-analysis)
-6. [Limitations](#6-limitations)
-7. [Evaluation Module Structure](#7-evaluation-module-structure)
+The framework evaluates any classification model that exports
+test predictions in the required CSV format.
 
----
+Currently evaluated:
+- CNN (`cnn1`)
+- Transfer Learning (`transfer2`)
 
+## Required input
 
+Each model must provide:
 
+results/<model_name>/test_predictions.csv
 
-## 1. Objective
+<model_name> placeholders are illustrative folder names, not commands to type literally.
 
-The objective of this module is to evaluate and compare the CNN 
-trained from scratch and the pretrained model using a consistent 
-and reproducible methodology.
+Required CSV columns:
+- path: image identifier
+- true: ground-truth class
+- predicted: predicted class
 
-## 2. Common Experimental Protocol
+Supported classes:
+- glioma
+- meningioma
+- notumor
+- pituitary
 
-To ensure a fair comparison, both models must:
+All models must use the same test images for paired comparisons.
 
-- Use identical training, validation and test splits.
-- Use consistent class-to-index mappings.
-- Use the same evaluation metrics.
-- Use deterministic validation and test transformations.
-- Select the best model using validation performance.
-- Keep the test set separate from hyperparameter tuning.
-- Document model-specific preprocessing.
+## Evaluation components
 
-The current dataset splitting configuration is:
+### metrics.py
+Computes accuracy, precision, recall, F1-score,
+support and confusion matrices.
 
-- Validation fraction: 15%
-- Split random seed: 42
-- Image resolution: 224 x 224
+### plots.py
+Generates confusion matrices and model comparison charts.
 
-## 3. Required Outputs from Each Model
+### statistical_tests.py
+Performs the exact McNemar test on paired predictions.
 
-### Model checkpoint
+### compare_results.py
+Loads model predictions, calculates metrics,
+generates visualizations and performs pairwise comparisons.
 
-- Saved weights (.pth)
-- Model architecture
-- Class-to-index mapping
+### error_analysis.py
+Identifies:
+- Images correctly classified by both models
+- Images correctly classified by only one model
+- Images misclassified by both models
+- Errors grouped by true class
 
-### Training history
+## Running the evaluation
 
-For each epoch, record:
+From the repository root:
 
-- Epoch number
-- Training loss
-- Validation loss
-- Training accuracy
-- Validation accuracy
-- Epoch duration in seconds
+    python3 -m evaluation.compare_results
 
-Preferably, save these results in a CSV file.
+    python3 -m evaluation.error_analysis
 
-### Experimental configuration
+## Outputs
 
-- Optimizer
-- Learning rate
-- Batch size
-- Number of epochs
-- Random seed
-- Loss function
-- Image preprocessing and augmentation
-- Hardware used (CPU/GPU)
-- Total training time
-- Number of total and trainable parameters
+Results are saved in:
 
-## 4. Evaluation Metrics
+    results/comparison/
 
-Both models will be evaluated using:
+Main outputs:
+- model_metrics.csv
+- model_comparison.png
+- statistical_comparison.csv
+- <model>_confusion_matrix.png
+- <model>_per_class.csv
+- <model_a>_vs_<model_b>_image_errors.csv
+- <model_a>_vs_<model_b>_error_summary.csv
+- <model_a>_vs_<model_b>_errors_by_class.csv
 
-- Accuracy
-- Precision per class
-- Recall per class
-- F1-score per class
-- Macro F1-score
-- Confusion matrix
+## Statistical interpretation
 
-## 5. Comparative Analysis
+McNemar's test compares paired classification correctness.
 
-The comparison will include:
+A p-value below 0.05 indicates evidence of a difference
+in the models' error probabilities.
 
-- Overall classification performance
-- Performance by tumor category
-- Training and validation learning curves
-- Convergence speed
-- Computational efficiency
-- Misclassified images
-- Statistical significance of performance differences
-- Confidence intervals
+The test does not measure the clinical significance
+of a classification error.
 
-## 6. Limitations
+## Reusability
 
-- Potential duplicate images across dataset splits.
-- Absence of patient identifiers.
-- Potential correlations between MRI images.
-- Limited generalization to unseen patients and hospitals.
+To evaluate an additional model:
 
-The results must not be interpreted as evidence of clinical 
-diagnostic reliability.
+1. Generate predictions on the same test dataset.
+2. Save them in the required CSV format.
+3. Place the CSV in results/<model_name>/.
+4. Run the evaluation scripts again.
 
-## 7. Evaluation Module Structure
-
-| File | Purpose |
-|---|---|
-| metrics.py | Classification metrics |
-| plots.py | Performance visualizations |
-| statistical_tests.py | Statistical comparison |
-| error_analysis.py | Analysis of misclassified images |
-| comparison.ipynb | Final comparative analysis |
+No changes to the evaluation functions are required.
