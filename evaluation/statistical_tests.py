@@ -5,33 +5,6 @@ from statsmodels.stats.contingency_tables import mcnemar
 
 
 
-"""
-STATISTICAL COMPARISON OF CLASSIFICATION MODELS
-
-This module compares the predictions of two models
-using McNemar's statistical test.
-
-McNemar's test is designed for paired observations:
-both models must predict the same test images.
-
-The test focuses on cases where the models disagree
-about whether a prediction is correct.
-
-The function compare_models_mcnemar() returns:
-
-- A 2x2 contingency table
-- The test statistic
-- The p-value
-- Whether the result is significant at alpha = 0.05
-
-A p-value below 0.05 provides evidence against
-the null hypothesis of equal error probabilities
-for the two models.
-
-This allows us to investigate whether differences
-between models are statistically significant,
-rather than comparing accuracy alone.
-"""
 
 
 def compare_models_mcnemar(

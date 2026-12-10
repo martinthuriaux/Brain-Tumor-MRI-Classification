@@ -1,15 +1,9 @@
 
 """
-Compare trained MRI classification models using saved test predictions.
+Compare models using saved test predictions.
 
-Expected CSV columns:
-    path, true, predicted
-
-Each model should have its own folder:
-    results/model_name/test_predictions.csv
-
-Run from the project root:
-    python3 -m evaluation.compare_results
+Expected CSV columns: path, true, predicted.
+Run with: python3 -m evaluation.compare_results
 """
 
 from itertools import combinations
@@ -23,6 +17,7 @@ from evaluation.metrics import compute_metrics
 from evaluation.plots import (
     plot_confusion_matrix,
     plot_model_comparison,
+    plot_mcnemar_table,
 )
 from evaluation.statistical_tests import compare_models_mcnemar
 
@@ -36,7 +31,7 @@ CLASS_TO_IDX = {name: i for i, name in enumerate(CLASS_NAMES)}
 
 
 def load_predictions(csv_path):
-    """Load and validate predictions from a model."""
+    """Load and validate model predictions."""
 
     df = pd.read_csv(csv_path)
 
@@ -44,9 +39,7 @@ def load_predictions(csv_path):
     missing = required - set(df.columns)
 
     if missing:
-        raise ValueError(
-            f"{csv_path}: missing columns {sorted(missing)}"
-        )
+        raise ValueError(f"{csv_path}: missing columns {sorted(missing)}")
 
     df = df[["path", "true", "predicted"]].copy()
 
@@ -56,9 +49,7 @@ def load_predictions(csv_path):
     if df.isna().any().any():
         raise ValueError(f"{csv_path}: missing prediction values")
 
-    df["path"] = df["path"].astype(str).str.replace(
-        "\\", "/", regex=False
-    )
+    df["path"] = df["path"].astype(str).str.replace("\\", "/", regex=False)
 
     if df["path"].duplicated().any():
         raise ValueError(f"{csv_path}: duplicate image paths")
@@ -68,22 +59,18 @@ def load_predictions(csv_path):
 
         unknown = set(df[column]) - set(CLASS_NAMES)
         if unknown:
-            raise ValueError(
-                f"{csv_path}: unknown classes {sorted(unknown)}"
-            )
+            raise ValueError(f"{csv_path}: unknown classes {sorted(unknown)}")
 
     return df
 
 
 def evaluate_predictions(df, model_name):
-    """Calculate metrics and save the confusion matrix."""
+    """Compute metrics and save per-class results."""
 
     y_true = df["true"].map(CLASS_TO_IDX).to_numpy(dtype=int)
     y_pred = df["predicted"].map(CLASS_TO_IDX).to_numpy(dtype=int)
 
-    metrics = compute_metrics(
-        y_true, y_pred, num_classes=len(CLASS_NAMES)
-    )
+    metrics = compute_metrics(y_true, y_pred, num_classes=len(CLASS_NAMES))
 
     fig = plot_confusion_matrix(
         metrics["confusion_matrix"],
@@ -99,20 +86,17 @@ def evaluate_predictions(df, model_name):
         "f1": metrics["f1_per_class"],
         "support": metrics["support_per_class"],
     })
-    per_class.to_csv(
-        OUTPUT / f"{model_name}_per_class.csv", index=False
-    )
+
+    per_class.to_csv(OUTPUT / f"{model_name}_per_class.csv", index=False)
 
     return metrics
 
 
 def align_predictions(df_a, df_b):
-    """Match two models by image path and verify true labels."""
+    """Match predictions by image path."""
 
     if set(df_a["path"]) != set(df_b["path"]):
-        raise ValueError(
-            "Models were not evaluated on identical image paths."
-        )
+        raise ValueError("Models were not evaluated on identical image paths.")
 
     paired = df_a.merge(
         df_b,
@@ -123,15 +107,13 @@ def align_predictions(df_a, df_b):
     )
 
     if not (paired["true_a"] == paired["true_b"]).all():
-        raise ValueError(
-            "Ground-truth labels disagree between models."
-        )
+        raise ValueError("Ground-truth labels disagree between models.")
 
     return paired
 
 
 def compare_pair(name_a, df_a, name_b, df_b):
-    """Run paired statistical comparison between two models."""
+    """Compare two models using McNemar's test."""
 
     paired = align_predictions(df_a, df_b)
 
@@ -161,9 +143,7 @@ def main():
     files = sorted(RESULTS.glob("*/test_predictions.csv"))
 
     if not files:
-        raise FileNotFoundError(
-            "No test_predictions.csv files found in results/"
-        )
+        raise FileNotFoundError("No test_predictions.csv files found in results/")
 
     predictions = {}
     metrics_by_model = {}
@@ -211,13 +191,27 @@ def main():
         )
         pair_rows.append(result)
 
+        table = np.array([
+            [result["both_correct"], result["only_a_correct"]],
+            [result["only_b_correct"], result["both_wrong"]],
+        ])
+
+        fig = plot_mcnemar_table(
+            table,
+            name_a,
+            name_b,
+            result["p_value"],
+            save_path=OUTPUT / f"{name_a}_vs_{name_b}_mcnemar_table.png",
+        )
+        plt.close(fig)
+
+
         print(f"\n{name_a} vs {name_b}")
-        print(f"McNemar p-value: {result['p_value']:.6f}")
+        print(f"McNemar p-value: {result['p_value']:.3e}")
 
     if pair_rows:
         pd.DataFrame(pair_rows).to_csv(
-            OUTPUT / "statistical_comparison.csv",
-            index=False,
+            OUTPUT / "statistical_comparison.csv", index=False
         )
     else:
         print("\nOnly one model available: paired tests skipped.")
