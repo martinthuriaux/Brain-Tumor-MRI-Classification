@@ -1,0 +1,136 @@
+
+"""
+Compare classification errors between models.
+
+Run with: python3 -m evaluation.error_analysis
+"""
+
+from itertools import combinations
+import pandas as pd
+
+import matplotlib.pyplot as plt
+from evaluation.plots import plot_errors_by_class
+
+from evaluation.compare_results import (
+    RESULTS,
+    OUTPUT,
+    CLASS_NAMES,
+    load_predictions,
+    align_predictions,
+)
+
+
+OUTCOMES = [
+    "both_correct",
+    "only_a_correct",
+    "only_b_correct",
+    "both_wrong",
+]
+
+
+def analyze_errors(name_a, df_a, name_b, df_b):
+    """Compare predictions on identical test images."""
+
+    paired = align_predictions(df_a, df_b)
+
+    correct_a = paired["predicted_a"] == paired["true_a"]
+    correct_b = paired["predicted_b"] == paired["true_a"]
+
+    paired["correct_a"] = correct_a
+    paired["correct_b"] = correct_b
+
+    paired["outcome"] = "both_wrong"
+
+    paired.loc[correct_a & correct_b, "outcome"] = "both_correct"
+    paired.loc[correct_a & ~correct_b, "outcome"] = "only_a_correct"
+    paired.loc[~correct_a & correct_b, "outcome"] = "only_b_correct"
+
+    paired = paired.rename(columns={
+        "true_a": "true",
+        "predicted_a": f"predicted_{name_a}",
+        "predicted_b": f"predicted_{name_b}",
+    })
+
+    return paired.drop(columns=["true_b"])
+
+
+def summarize_errors(paired, name_a, name_b):
+    """Count the outcomes and calculate percentages."""
+
+    counts = paired["outcome"].value_counts()
+
+    summary = pd.DataFrame({
+        "outcome": OUTCOMES,
+        "count": [int(counts.get(c, 0)) for c in OUTCOMES],
+    })
+
+    summary["percentage"] = 100 * summary["count"] / len(paired)
+
+    print(f"\nError comparison: {name_a} vs {name_b}")
+    print(summary.to_string(index=False))
+
+    return summary
+
+
+def errors_by_class(paired):
+    """Count outcomes for each true class."""
+
+    table = pd.crosstab(paired["true"], paired["outcome"])
+
+    table = table.reindex(
+        index=CLASS_NAMES,
+        columns=OUTCOMES,
+        fill_value=0,
+    )
+
+    table.index.name = "true_class"
+
+    return table.reset_index()
+
+
+def main():
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+
+    files = sorted(RESULTS.glob("*/test_predictions.csv"))
+
+    if len(files) < 2:
+        print("At least two model prediction files are required.")
+        return
+
+    for file_a, file_b in combinations(files, 2):
+        name_a = file_a.parent.name
+        name_b = file_b.parent.name
+
+        df_a = load_predictions(file_a)
+        df_b = load_predictions(file_b)
+
+        paired = analyze_errors(name_a, df_a, name_b, df_b)
+
+        prefix = f"{name_a}_vs_{name_b}"
+
+        paired.to_csv(
+            OUTPUT / f"{prefix}_image_errors.csv", index=False
+        )
+
+        summary = summarize_errors(paired, name_a, name_b)
+        summary.to_csv(
+            OUTPUT / f"{prefix}_error_summary.csv", index=False
+        )
+
+        class_table = errors_by_class(paired)
+        class_table.to_csv(
+            OUTPUT / f"{prefix}_errors_by_class.csv", index=False
+        )
+        fig = plot_errors_by_class(
+            class_table,
+            name_a,
+            name_b,
+            save_path=OUTPUT / f"{prefix}_errors_by_class.png",
+        )
+        plt.close(fig)
+
+        print(f"\nSaved error analysis for {prefix}")
+
+
+if __name__ == "__main__":
+    main()

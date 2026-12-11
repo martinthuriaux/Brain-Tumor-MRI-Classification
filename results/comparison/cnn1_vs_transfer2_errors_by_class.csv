@@ -1,0 +1,5 @@
+true_class,both_correct,only_a_correct,only_b_correct,both_wrong
+glioma,261,49,12,78
+meningioma,277,82,19,22
+notumor,393,7,0,0
+pituitary,384,11,5,0

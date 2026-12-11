@@ -6,7 +6,7 @@ from pathlib import Path
 from torchvision import models
 import torch.nn as nn
 import torch
-from transfer_learning_preprocessing import get_transfer_loaders
+from transfer_learning.transfer_learning_preprocessing import get_transfer_loaders
 from sklearn.metrics import (accuracy_score, recall_score, f1_score, 
                              precision_score, confusion_matrix, 
                              classification_report

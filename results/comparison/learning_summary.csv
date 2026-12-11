@@ -1,0 +1,3 @@
+model,epochs,best_val_epoch,best_val_accuracy,train_accuracy_at_best,generalization_gap,final_train_accuracy,final_val_accuracy,final_val_loss,total_training_minutes,mean_epoch_seconds
+CNN,30,26,96.6964,95.1562,-1.5401999999999987,95.3348,96.1607,0.118518,14.788333333333334,29.576666666666668
+ResNet18,30,27,87.6786,90.0893,2.4106999999999914,89.5759,87.3214,0.3287,18.31,36.62
